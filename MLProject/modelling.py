@@ -33,7 +33,6 @@ from sklearn.metrics import (
 # ============================================================
 TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI", "mlruns")
 mlflow.set_tracking_uri(TRACKING_URI)
-mlflow.set_experiment("CreditScoring_CI")
 
 # ============================================================
 # LOAD DATA
@@ -125,18 +124,18 @@ def save_feature_importance(model, feature_names, path="feature_importance.png")
     return path
 
 # ============================================================
-# MLFLOW LOGGING
+# MLFLOW LOGGING - pakai active run dari MLflow Project
 # ============================================================
-mlflow.set_experiment("CreditScoring_CI")
+active_run = mlflow.active_run()
+if active_run is None:
+    mlflow.start_run()
 
-# Parameters
 mlflow.log_param("model", "RandomForestClassifier")
 mlflow.log_param("n_estimators", best_params["n_estimators"])
 mlflow.log_param("max_depth", best_params["max_depth"])
 mlflow.log_param("min_samples_split", best_params["min_samples_split"])
 mlflow.log_param("cv_folds", 5)
 
-# Metrics
 mlflow.log_metric("accuracy", accuracy)
 mlflow.log_metric("precision", precision)
 mlflow.log_metric("recall", recall)
@@ -145,10 +144,8 @@ mlflow.log_metric("roc_auc", roc_auc)
 mlflow.log_metric("cv_mean", cv_scores.mean())
 mlflow.log_metric("cv_std", cv_scores.std())
 
-# Model
 mlflow.sklearn.log_model(best_model, "model")
 
-# Artifacts
 cm_path = save_confusion_matrix(y_test, y_pred)
 mlflow.log_artifact(cm_path)
 
@@ -172,7 +169,6 @@ print(f"   Accuracy : {accuracy:.4f}")
 print(f"   F1-Score : {f1:.4f}")
 print(f"   ROC-AUC  : {roc_auc:.4f}")
 
-# Cleanup
 for f in [cm_path, roc_path, fi_path, "classification_report.json", "gridsearch_cv_results.csv"]:
     if os.path.exists(f):
         os.remove(f)
