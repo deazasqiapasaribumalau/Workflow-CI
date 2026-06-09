@@ -127,7 +127,7 @@ def save_feature_importance(model, feature_names, path="feature_importance.png")
 # ============================================================
 # MLFLOW LOGGING
 # ============================================================
-with mlflow.start_run(run_name="CI_RandomForest_GridSearchCV"):
+with mlflow.start_run(run_name="CI_RandomForest_GridSearchCV", nested=True):
 
     # Parameters
     mlflow.log_param("model", "RandomForestClassifier")
