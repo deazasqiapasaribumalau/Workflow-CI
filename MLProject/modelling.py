@@ -127,51 +127,50 @@ def save_feature_importance(model, feature_names, path="feature_importance.png")
 # ============================================================
 # MLFLOW LOGGING
 # ============================================================
-with mlflow.start_run(run_name="CI_RandomForest_GridSearchCV", nested=True):
+mlflow.set_experiment("CreditScoring_CI")
 
-    # Parameters
-    mlflow.log_param("model", "RandomForestClassifier")
-    mlflow.log_param("n_estimators", best_params["n_estimators"])
-    mlflow.log_param("max_depth", best_params["max_depth"])
-    mlflow.log_param("min_samples_split", best_params["min_samples_split"])
-    mlflow.log_param("cv_folds", 5)
+# Parameters
+mlflow.log_param("model", "RandomForestClassifier")
+mlflow.log_param("n_estimators", best_params["n_estimators"])
+mlflow.log_param("max_depth", best_params["max_depth"])
+mlflow.log_param("min_samples_split", best_params["min_samples_split"])
+mlflow.log_param("cv_folds", 5)
 
-    # Metrics
-    mlflow.log_metric("accuracy", accuracy)
-    mlflow.log_metric("precision", precision)
-    mlflow.log_metric("recall", recall)
-    mlflow.log_metric("f1_score", f1)
-    mlflow.log_metric("roc_auc", roc_auc)
-    mlflow.log_metric("cv_mean", cv_scores.mean())
-    mlflow.log_metric("cv_std", cv_scores.std())
+# Metrics
+mlflow.log_metric("accuracy", accuracy)
+mlflow.log_metric("precision", precision)
+mlflow.log_metric("recall", recall)
+mlflow.log_metric("f1_score", f1)
+mlflow.log_metric("roc_auc", roc_auc)
+mlflow.log_metric("cv_mean", cv_scores.mean())
+mlflow.log_metric("cv_std", cv_scores.std())
 
-    # Model
-    mlflow.sklearn.log_model(best_model, "model")
+# Model
+mlflow.sklearn.log_model(best_model, "model")
 
-    # Artifacts
-    cm_path = save_confusion_matrix(y_test, y_pred)
-    mlflow.log_artifact(cm_path)
+# Artifacts
+cm_path = save_confusion_matrix(y_test, y_pred)
+mlflow.log_artifact(cm_path)
 
-    roc_path = save_roc_curve(y_test, y_pred_prob, roc_auc)
-    mlflow.log_artifact(roc_path)
+roc_path = save_roc_curve(y_test, y_pred_prob, roc_auc)
+mlflow.log_artifact(roc_path)
 
-    fi_path = save_feature_importance(best_model, list(X_train.columns))
-    mlflow.log_artifact(fi_path)
+fi_path = save_feature_importance(best_model, list(X_train.columns))
+mlflow.log_artifact(fi_path)
 
-    report = classification_report(y_test, y_pred, output_dict=True)
-    with open("classification_report.json", "w") as f:
-        json.dump(report, f, indent=2)
-    mlflow.log_artifact("classification_report.json")
+report = classification_report(y_test, y_pred, output_dict=True)
+with open("classification_report.json", "w") as f:
+    json.dump(report, f, indent=2)
+mlflow.log_artifact("classification_report.json")
 
-    cv_df = pd.DataFrame(grid_search.cv_results_)
-    cv_df.to_csv("gridsearch_cv_results.csv", index=False)
-    mlflow.log_artifact("gridsearch_cv_results.csv")
+cv_df = pd.DataFrame(grid_search.cv_results_)
+cv_df.to_csv("gridsearch_cv_results.csv", index=False)
+mlflow.log_artifact("gridsearch_cv_results.csv")
 
-    run_id = mlflow.active_run().info.run_id
-    print(f"\n✅ Training selesai! Run ID: {run_id}")
-    print(f"   Accuracy : {accuracy:.4f}")
-    print(f"   F1-Score : {f1:.4f}")
-    print(f"   ROC-AUC  : {roc_auc:.4f}")
+print(f"\nTraining selesai!")
+print(f"   Accuracy : {accuracy:.4f}")
+print(f"   F1-Score : {f1:.4f}")
+print(f"   ROC-AUC  : {roc_auc:.4f}")
 
 # Cleanup
 for f in [cm_path, roc_path, fi_path, "classification_report.json", "gridsearch_cv_results.csv"]:
