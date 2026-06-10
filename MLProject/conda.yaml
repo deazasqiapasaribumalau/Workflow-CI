@@ -1,4 +1,4 @@
-name: creditscore-env
+name: heartdisease-env
 channels:
   - defaults
 dependencies:

@@ -1,8 +1,5 @@
 """
-modelling.py — MLflow Project entry point
-==========================================
-Digunakan oleh workflow CI untuk re-training otomatis.
-Menyimpan artefak ke DagsHub MLflow Tracking.
+modelling.py - MLflow Project entry point for Heart Disease
 """
 
 import os
@@ -18,26 +15,12 @@ import matplotlib.pyplot as plt
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import GridSearchCV, cross_val_score
 from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    roc_auc_score,
-    confusion_matrix,
-    classification_report,
-    roc_curve,
+    accuracy_score, precision_score, recall_score,
+    f1_score, roc_auc_score, confusion_matrix,
+    classification_report, roc_curve,
 )
 
-# ============================================================
-# SETUP TRACKING — bisa lokal atau DagsHub via env variable
-# ============================================================
-TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI", "mlruns")
-mlflow.set_tracking_uri(TRACKING_URI)
-
-# ============================================================
-# LOAD DATA
-# ============================================================
-DATA_DIR = os.environ.get("DATA_DIR", "credit_scoring_preprocessing")
+DATA_DIR = os.environ.get("DATA_DIR", "heart_disease_preprocessing")
 
 X_train = pd.read_csv(os.path.join(DATA_DIR, "X_train.csv"))
 X_test  = pd.read_csv(os.path.join(DATA_DIR, "X_test.csv"))
@@ -46,9 +29,6 @@ y_test  = pd.read_csv(os.path.join(DATA_DIR, "y_test.csv")).squeeze()
 
 print(f"X_train: {X_train.shape} | X_test: {X_test.shape}")
 
-# ============================================================
-# HYPERPARAMETER TUNING
-# ============================================================
 param_grid = {
     "n_estimators": [50, 100],
     "max_depth": [5, 10],
@@ -56,49 +36,31 @@ param_grid = {
 }
 
 grid_search = GridSearchCV(
-    RandomForestClassifier(random_state=42),
-    param_grid,
-    cv=5,
-    scoring="accuracy",
-    n_jobs=-1,
+    RandomForestClassifier(random_state=42, class_weight="balanced"),
+    param_grid, cv=5, scoring="accuracy", n_jobs=-1,
 )
 grid_search.fit(X_train, y_train)
 
 best_model  = grid_search.best_estimator_
 best_params = grid_search.best_params_
 
-# ============================================================
-# PREDICTIONS & METRICS
-# ============================================================
 y_pred      = best_model.predict(X_test)
 y_pred_prob = best_model.predict_proba(X_test)[:, 1]
 
 accuracy  = accuracy_score(y_test, y_pred)
-precision = precision_score(y_test, y_pred)
-recall    = recall_score(y_test, y_pred)
-f1        = f1_score(y_test, y_pred)
+precision = precision_score(y_test, y_pred, zero_division=0)
+recall    = recall_score(y_test, y_pred, zero_division=0)
+f1        = f1_score(y_test, y_pred, zero_division=0)
 roc_auc   = roc_auc_score(y_test, y_pred_prob)
 cv_scores = cross_val_score(best_model, X_train, y_train, cv=5, scoring="accuracy")
 
-# ============================================================
-# HELPER FUNCTIONS
-# ============================================================
+
 def save_confusion_matrix(y_true, y_pred, path="confusion_matrix.png"):
     cm = confusion_matrix(y_true, y_pred)
     fig, ax = plt.subplots(figsize=(6, 5))
-    im = ax.imshow(cm, interpolation="nearest", cmap=plt.cm.Blues)
+    im = ax.imshow(cm, cmap=plt.cm.Blues)
     plt.colorbar(im, ax=ax)
-    classes = ["Not Default (0)", "Default (1)"]
-    tick_marks = np.arange(len(classes))
-    ax.set_xticks(tick_marks); ax.set_xticklabels(classes, rotation=45)
-    ax.set_yticks(tick_marks); ax.set_yticklabels(classes)
-    thresh = cm.max() / 2.0
-    for i in range(cm.shape[0]):
-        for j in range(cm.shape[1]):
-            ax.text(j, i, format(cm[i, j], "d"), ha="center", va="center",
-                    color="white" if cm[i, j] > thresh else "black")
-    ax.set_ylabel("True Label"); ax.set_xlabel("Predicted Label")
-    ax.set_title("Confusion Matrix")
+    ax.set_ylabel("True"); ax.set_xlabel("Predicted"); ax.set_title("Confusion Matrix")
     plt.tight_layout(); plt.savefig(path, dpi=100); plt.close()
     return path
 
@@ -114,7 +76,7 @@ def save_roc_curve(y_true, y_prob, roc_auc, path="roc_curve.png"):
 
 def save_feature_importance(model, feature_names, path="feature_importance.png"):
     importances = model.feature_importances_
-    indices = np.argsort(importances)[::-1][:15]
+    indices = np.argsort(importances)[::-1]
     fig, ax = plt.subplots(figsize=(8, 6))
     ax.barh(range(len(indices)), importances[indices])
     ax.set_yticks(range(len(indices)))
@@ -123,9 +85,8 @@ def save_feature_importance(model, feature_names, path="feature_importance.png")
     plt.tight_layout(); plt.savefig(path, dpi=100); plt.close()
     return path
 
-# ============================================================
-# MLFLOW LOGGING - pakai active run dari MLflow Project
-# ============================================================
+
+# MLflow logging - pakai active run dari MLflow Project
 active_run = mlflow.active_run()
 if active_run is None:
     mlflow.start_run()
